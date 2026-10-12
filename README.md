@@ -303,6 +303,37 @@ Full annotated versions are in `.env.example` and `server/.env.example`.
 **Neither `.env` file is ever committed** — both are gitignored and excluded
 from the Docker image.
 
+## Deploying on Render
+
+The root [`render.yaml`](render.yaml) is a Render Blueprint for the Docker app,
+a private managed Postgres database, and a persistent disk mounted at `/data`.
+The database schema is migrated automatically when the app starts. The Blueprint
+uses Singapore, Render's closest available region to India; Render does not
+currently offer a Mumbai region.
+
+1. Push this repository to GitHub, then in Render choose **New → Blueprint** and
+   connect the repository and branch.
+2. Review and deploy the Blueprint. It provisions a Standard web service, a
+   `basic-1gb` Postgres instance, and a 10 GB persistent disk. These are paid
+   Render resources; adjust the plans or disk size in `render.yaml` before
+   deploying if needed.
+3. Wait for the `/api/health` check to pass. Render provides the service URL and
+   HTTPS. Add a custom domain through the service's Render settings if desired;
+   Caddy from `docker-compose.yml` is not needed on Render.
+
+The default deploy is anonymous and keeps scheduled external data fetching off.
+To enable login, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the
+Render service's environment variables; these are public frontend build-time
+values, so redeploy after changing them. Set `SUPABASE_URL` at runtime as well
+for server-side token verification. Add optional server-only keys such as
+`GEMINI_API_KEY`, `GROQ_API_KEY`, and SMTP settings in Render's environment
+settings, not in `render.yaml`. Set `SCHEDULER_FETCH=1` there when ready to allow
+scheduled jobs to fetch external data.
+
+The persistent disk stores archived PDFs and uploaded fact-sheets. The app is
+configured as a single instance; do not scale it horizontally because a Render
+disk is instance-local and each instance would also start its own scheduler.
+
 ---
 
 ## Accounts and the private sections
